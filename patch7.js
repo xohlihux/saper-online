@@ -1,0 +1,17 @@
+const fs=require('fs');let s=fs.readFileSync('index.html','utf8');
+const R=(a,b)=>{if(!s.includes(a)){console.log('НЕ НАЙДЕНО: '+a.slice(0,70));return;}s=s.split(a).join(b);};
+R("try{ADMOK=!!localStorage.getItem('adm');}catch(e){}","ADMOK=false;");
+R("if(m.ok){ADMOK=true;try{localStorage.setItem('adm',pend);}catch(e){}toast(L2(['🛠 Режим создателя включён','🛠 Creator mode enabled']),'#22d3ee');}\n    else{ADMOK=false;try{localStorage.removeItem('adm');}catch(e){}toast(L2(['Неверный ключ','Wrong key']),'#f87171');}","if(m.ok){ADMOK=true;if(pend){try{localStorage.setItem('adm',pend);}catch(e){}toast(L2(['🛠 Режим создателя включён','🛠 Creator mode enabled']),'#22d3ee');}pend='';}\n    else{ADMOK=false;const man=!!pend;if(man){try{localStorage.removeItem('adm');}catch(e){}}toast(m.nokey?L2(['На сервере не задан ключ ADMIN_KEY','ADMIN_KEY is not set on the server']):L2([man?'Неверный ключ':'Ключ создателя не подошёл: введи его заново в ⚙️',man?'Wrong key':'Creator key rejected: enter it again in ⚙️']),'#f87171');pend='';}");
+R("function sync2(){ab.style.display=ADMOK?'':'none';","function sync2(){window.__ADMOK=ADMOK;ab.style.display=ADMOK?'':'none';");
+R("sync2();\nconst showSets5=showSets;","sync2();\n{const k0=(()=>{try{return localStorage.getItem('adm')||'';}catch(e){return '';}})();let n0=0;const v0=()=>{if(!k0)return;if(ws.readyState===1){pend='';send({t:'admin',key:k0});}else if(n0++<30)setTimeout(v0,500);};v0();}\nconst showSets5=showSets;");
+R("o.ak=localStorage.getItem('adm')||'';","o.ak=window.__ADMOK?(localStorage.getItem('adm')||''):'';");
+R("const h=el('div','sec',rn(r)+","const h=el('div','skh',rn(r)+");
+R(".sec{max-width:360px;margin:12px auto 4px;text-align:left;font-weight:bold;letter-spacing:2px;font-size:13px}",".skh{max-width:360px;margin:12px auto 4px;text-align:left;font-weight:bold;letter-spacing:2px;font-size:13px}");
+R(".tiles>.tile:last-child:nth-child(odd){grid-column:1/-1}",".tiles:not([style])>.tile:last-child:nth-child(odd){grid-column:1/-1}");
+R("el('div','val big',nm0)","el('div','val vbig',nm0)");
+R(".val.big{font-size:26px;text-align:center}",".val.vbig{font-size:26px;text-align:center}");
+R("/МУЗЫКА|MUSIC/.test(g.children[0].textContent)","/МУЗЫК|MUSIC/.test(g.children[0].textContent)");
+R("chat:['💬 Чат','💬 Chat'],chatNew:['💬 Чат •','💬 Chat •'],","chat:['💬','💬'],chatNew:['💬•','💬•'],");
+R("b.textContent=tr('again')+' '+vote.n+'/'+vote.of+' · '+Math.max(0,Math.ceil((vote.end-Date.now())/1000))+' '+tr('sec');};","b.textContent='↻'+vote.n+'/'+vote.of+' '+Math.max(0,Math.ceil((vote.end-Date.now())/1000))+tr('sec');};");
+R("#lb{font-size:13px}","#lb{font-size:13px}\n.grp>.tile{display:block;width:100%;box-sizing:border-box;margin:6px 0}\n#sets>button,#prof>button,#skins>button,#srv>button,#plog>button,#setup>button:not(.big),#codes>button:not(.big){display:block;width:min(86vw,340px);margin:10px auto}\n#bar #chatbtn{flex:0 0 46px;padding:10px 0}");
+fs.writeFileSync('index.html',s);console.log('готово');

@@ -76,7 +76,7 @@ function genNG(r,start){
 }
 function place(r,i){r.mines=r.mode==='ng'?genNG(r,i):randMines(r,new Set([i,...neigh(r,i)]));}
 function reveal(r,i,ws,ch){const st=[i];while(st.length){const k=st.pop();if(r.open[k]||r.flag[k])continue;r.open[k]=1;r.owner[k]=ws.ci+1;ch.push(k);
-  if(r.mines[k]){if(ws.god){r.open[k]=0;r.owner[k]=0;if(!r.flag[k]){r.flag[k]=1;r.flags++;r.fs[k]=ws.skin;}continue;}r.status='lost';r.boom=k;continue;}
+  if(r.mines[k]){if(ws.god||(r.mode==='lives'&&--r.lives>0)){r.open[k]=0;r.owner[k]=0;if(!r.flag[k]){r.flag[k]=1;r.flags++;r.fs[k]=ws.skin;}continue;}r.status='lost';r.boom=k;continue;}
   r.safeOpen++;ws.score++;if(count(r,k)===0)for(const j of neigh(r,k))st.push(j);}}
 function val(r,i){if(r.open[i])return r.mines[i]?(i===r.boom?10:9):count(r,i);if(r.status==='lost'&&r.mines&&r.mines[i]&&!r.flag[i])return 9;if(r.flag[i])return -2;return -1;}
 function chord(r,i,ws,ch){if(!r.open[i]||r.mines[i])return;const nb=neigh(r,i);if(nb.filter(j=>r.flag[j]).length!==count(r,i))return;nb.forEach(j=>{if(!r.flag[j]&&!r.open[j])reveal(r,j,ws,ch);});}
@@ -89,18 +89,18 @@ function newRoom(code,size,mode,vis,custom,title){
   const dl=mode==='daily',cu=!dl&&size==='c';
   const N=dl?35:cu?clamp(custom&&custom.n,5,120):(SIZES[size]||15);
   const M=cu?clamp(custom&&custom.m,1,Math.min(N*N-10,Math.floor(N*N*0.4))):Math.round(N*N*DENS);
-  return Object.assign(mkBoard(N,M),{code,size:dl?'m':size,custom:cu?{n:N,m:M}:null,title:dl?'📅 '+MSK():String(title||'').slice(0,24),mode,vis:vis!==false&&!dl,race:mode==='race'||dl,daily:dl,clients:new Set(),chat:[],t0:0,end:0,vote:null,slots:0,winner:-1,layout:null,day:''});}
+  return Object.assign(mkBoard(N,M),{code,size:dl?'m':size,custom:cu?{n:N,m:M}:null,title:dl?'📅 '+MSK():String(title||'').slice(0,24),mode,vis:vis!==false&&!dl,race:mode==='race'||dl,daily:dl,clients:new Set(),chat:[],t0:0,end:0,vote:null,slots:0,winner:-1,layout:null,day:'',lives:3,limit:mode==='lives'?lifeMs(N):0,timeout:false});}
 const ok=c=>!c.ghost&&(c.readyState===undefined||c.readyState===1);
 const play=c=>ok(c)&&!c.spec;
 function el(r){return r.t0?(r.end||Date.now())-r.t0:0;}
 function run(r){return !!r.t0&&r.status==='play';}
-function plist(r){const tot=r.N*r.N-r.M;return [...r.clients].map(c=>({n:c.name,c:c.ci,s:c.spec?0:(r.race&&c.board?Math.round(100*c.board.safeOpen/tot):c.score),off:!!c.ghost,sp:!!c.spec,sl:c.slot,bm:c.booms||0,dn:c.doneMs||0}));}
+function plist(r){const tot=r.N*r.N-r.M;return [...r.clients].map(c=>({n:c.name,c:c.ci,s:c.spec?0:(r.race&&c.board?Math.round(100*c.board.safeOpen/tot):c.score),off:!!c.ghost,sp:!!c.spec,dv:!!c.dev,sl:c.slot,bm:c.booms||0,dn:c.doneMs||0}));}
 function bcast(r,o){const s=JSON.stringify(o);r.clients.forEach(c=>{if(ok(c))c.send(s);});}
 function rle(s){let o='',i=0;while(i<s.length){let j=i;while(j<s.length&&s[j]===s[i])j++;const n=j-i;o+=n>=4?'~'+s[i]+n.toString(36)+'.':s.slice(i,j);i=j;}return o;}
 function zcells(b){let s='';for(let i=0;i<b.N*b.N;i++)s+=String.fromCharCode(67+val(b,i));return rle(s);}
 function zown(b){let s='';for(let i=0;i<b.N*b.N;i++)s+=String.fromCharCode(65+b.owner[i]);return rle(s);}
 function sklist(b){const a=[];for(let i=0;i<b.N*b.N;i++)if(b.fs[i])a.push([i,b.fs[i]]);return a;}
-function full(r){return {t:'full',code:r.code,title:r.title,N:r.N,M:r.M,md:r.mode,cols:COLORS,cells:zcells(r),own:zown(r),sk:sklist(r),status:r.status,fl:r.flags,el:el(r),run:run(r),pl:plist(r),chat:r.chat};}
+function full(r){return {t:'full',lv:r.lives,tl:r.limit,to:!!r.timeout,code:r.code,title:r.title,N:r.N,M:r.M,md:r.mode,cols:COLORS,cells:zcells(r),own:zown(r),sk:sklist(r),status:r.status,fl:r.flags,el:el(r),run:run(r),pl:plist(r),chat:r.chat};}
 function rfull(r){return {t:'rfull',code:r.code,title:r.title,N:r.N,M:r.M,md:r.mode,cols:COLORS,status:r.status,st:!!r.t0,el:el(r),run:run(r),winner:r.winner,day:r.day,pl:plist(r),chat:r.chat,
   boards:[...r.clients].filter(c=>c.board).map(c=>({s:c.slot,n:c.name,c:c.ci,cells:zcells(c.board),own:zown(c.board),sk:sklist(c.board),fl:c.board.flags,bm:c.booms||0}))};}
 const msgFor=(r,o,c)=>JSON.stringify(r.race?{...o,me:c.board?c.slot:-1,sp:!!c.spec}:{...o,sp:!!c.spec});
@@ -173,10 +173,11 @@ wss.on('connection',(ws,req)=>{
       sendFull(r,ws);bcast(r,{t:'pl',pl:plist(r)});return;}
     if(m.t==='create'||m.t==='join'){
       ws.name=String(m.name||'Игрок').replace(/[\u0000-\u001f]/g,'').slice(0,12);ws.pid=String(m.pid||'').slice(0,40);
-      ws.skin=Number.isInteger(m.skin)&&m.skin>=0&&m.skin<100?m.skin:0;
+      const nt=nameCheck(ws);if(nt)return ws.send(JSON.stringify({t:'error',code:nt}));
+      ws.skin=Number.isInteger(m.skin)&&m.skin>=0&&m.skin<100?m.skin:0;if(DEVSK.includes(ws.skin)&&!ws.admin)ws.skin=0;ws.dev=!!ws.admin;
       if(m.t==='create'){
         if(!canCreate(ws.ip))return ws.send(JSON.stringify({t:'error',code:'rate'}));
-        const c=genCode(),md=['ng','race','daily'].includes(m.mode)?m.mode:'n';
+        const c=genCode(),md=['ng','race','daily','lives'].includes(m.mode)?m.mode:'n';
         const title=String(m.title||'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,24)||(ws.name+"'s server");
         const r=newRoom(c,m.size==='c'?'c':m.size,md,m.vis!==false,m.size==='c'?{n:m.cn,m:m.cm}:null,title);
         if(r.mode==='ng'&&r.M>0.2*r.N*r.N)r.mode='n';
@@ -189,7 +190,7 @@ wss.on('connection',(ws,req)=>{
       return;}
     if(m.t==='leave'){leave(ws);return;}
     const r=ws.room;if(!r)return;
-    if(m.t==='chat'){const now=Date.now();if(now-(ws.lc||0)<700)return;ws.lc=now;const x=String(m.text||'').slice(0,200);if(!x)return;const o={t:'chat',n:ws.name,c:ws.ci,x};r.chat.push(o);if(r.chat.length>50)r.chat.shift();bcast(r,o);return;}
+    if(m.t==='chat'){const now=Date.now();if(now-(ws.lc||0)<700)return;ws.lc=now;const x=String(m.text||'').slice(0,200);if(!x)return;const o={t:'chat',n:ws.name,c:ws.ci,x,dv:!!ws.dev};r.chat.push(o);if(r.chat.length>50)r.chat.shift();bcast(r,o);return;}
     if(m.t==='vote'){if(m.a==='restart')startVote(r,ws);return;}
     if(ws.spec)return;
     if(r.race){raceAction(r,ws,m);return;}
@@ -199,11 +200,11 @@ wss.on('connection',(ws,req)=>{
     if(m.t==='chord'&&r.mines)chord(r,i,ws,ch);
     else if(r.open[i])return;
     else if(m.t==='flag'){r.flag[i]^=1;r.flags+=r.flag[i]?1:-1;r.fs[i]=r.flag[i]?ws.skin:0;ch.push(i);}
-    else if(m.t==='open'){if(r.flag[i])return;if(!r.mines){place(r,i);r.t0=Date.now();}reveal(r,i,ws,ch);}
+    else if(m.t==='open'){if(r.flag[i])return;if(!r.mines){place(r,i);r.t0=Date.now();armTimer(r);}reveal(r,i,ws,ch);}
     if(r.status==='play'&&r.safeOpen===r.N*r.N-r.M)r.status='won';
     if(r.status!=='play'&&!r.end)r.end=Date.now();
     if(r.status!=='play'){endRound(r);sendAll(r);}
-    else bcast(r,{t:'diff',ch:ch.map(k=>[k,val(r,k),r.owner[k],r.fs[k]]),fl:r.flags,el:el(r),run:run(r),pl:plist(r)});
+    else bcast(r,{t:'diff',lv:r.lives,ch:ch.map(k=>[k,val(r,k),r.owner[k],r.fs[k]]),fl:r.flags,el:el(r),run:run(r),pl:plist(r)});
   });
   ws.on('close',()=>{ipN.set(ip,Math.max(0,(ipN.get(ip)||1)-1));ghostify(ws);});
 });
@@ -274,12 +275,37 @@ function cheat(ws,m){
 wss.on('connection',ws=>{
   ws.prependListener('message',raw=>{
     let m;try{m=JSON.parse(raw);}catch{return;}
-    if(m&&m.ak&&!ws.admin&&(m.t==='create'||m.t==='join'||m.t==='resume'))ws.admin=isKey(ws,m.ak);
+    if(m&&m.ak&&!ws.admin&&(m.t==='create'||m.t==='join'||m.t==='resume')){ws.admin=isKey(ws,m.ak);ws.dev=ws.admin;}
   });
   ws.on('message',raw=>{
     let m;try{m=JSON.parse(raw);}catch{return;}
     if(!m||typeof m!=='object')return;
-    if(m.t==='admin'){ws.admin=isKey(ws,m.key);ws.send(JSON.stringify({t:'admin',ok:!!ws.admin}));return;}
+    if(m.t==='admin'){ws.admin=isKey(ws,m.key);ws.dev=ws.admin;ws.send(JSON.stringify({t:'admin',ok:!!ws.admin,nokey:!ADM}));return;}
     if(m.t==='cheat'&&ws.admin)cheat(ws,m);
   });
 });
+
+function lifeMs(N){const P=[[15,60],[35,120],[80,240],[120,660]];if(N<=15)return Math.max(30,Math.round(60*N/15))*1000;for(let i=1;i<P.length;i++)if(N<=P[i][0]){const[a,x]=P[i-1],[b,y]=P[i];return Math.round(x+(y-x)*(N-a)/(b-a))*1000;}return 660000;}
+function armTimer(r){if(!r.limit)return;r.tm=setTimeout(()=>{if(rooms[r.code]===r&&r.status==='play'){r.status='lost';r.timeout=true;r.end=Date.now();endRound(r);sendAll(r);}},r.limit);}
+const DEVSK=[75,76,77,78,79];
+const DEVN=(process.env.DEV_NAMES||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+function nameCheck(ws){
+  const nm=ws.name.toLowerCase(),def=nm==='игрок'||nm==='player';
+  if(!ws.admin&&ADM&&DEVN.includes(nm))return 'reserved';
+  const used=new Set();
+  for(const r of Object.values(rooms))for(const c of r.clients){
+    if(c===ws||!c.name)continue;
+    if(c.name.toLowerCase()===nm&&!(c.pid&&c.pid===ws.pid)&&!(c.dev&&ws.admin)){if(!def)return 'nametaken';}
+    used.add(c.name.toLowerCase());
+  }
+  if(def){let n=1,cand=ws.name;while(used.has(cand.toLowerCase())){n++;cand=(ws.name+n).slice(0,12);}ws.name=cand;}
+  return '';
+}
+wss.on('connection',ws=>{
+  ws.on('message',raw=>{
+    let m;try{m=JSON.parse(raw);}catch{return;}
+    if(m&&m.t==='skin'){let id=Number.isInteger(m.id)&&m.id>=0&&m.id<100?m.id:0;if(DEVSK.includes(id)&&!ws.admin)id=0;ws.skin=id;}
+  });
+});
+
+console.log('Режим создателя: ADMIN_KEY '+(ADM?'задан':'НЕ ЗАДАН')+' | защищённые ники (DEV_NAMES): '+(DEVN.join(', ')||'нет'));
