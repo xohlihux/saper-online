@@ -366,7 +366,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==u
 let KERR=el('p');
 const myName=()=>{const v=($('name').value||'').trim();if(v){try{localStorage.setItem('nm',v);}catch(e){}}return v||tr('player');};
 const bk=()=>{const b=el('button','',tr('back'));b.onclick=()=>scr('lobby');return b;};
-scr=function(id){['lobby','prof','skins','srv','setup','codes','sets','plog'].forEach(x=>{$(x).style.display=x===id?'block':'none';});if(id!=='srv')clearInterval(srvT);};
+scr=function(id){['lobby','prof','skins','srv','setup','codes','sets','plog','adm'].forEach(x=>{$(x).style.display=x===id?'block':'none';});if(id!=='srv')clearInterval(srvT);};
 function grp(title,id,opts,def){
   const g=el('div','grp'),row=el('div','tiles'),h=el('input');h.type='hidden';h.id=id;h.value=def;
   g.append(el('div','cap',title),h,row);
@@ -552,7 +552,7 @@ function wire(sock){
 function retry(){tries++;if(tries>60)return;setTimeout(()=>{if(manual||ws.readyState<=1)return;try{ws=new WebSocket(WSU);wire(ws);}catch(e){retry();}},Math.min(1000*tries,8000));}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ws.readyState>1&&!manual){tries=0;try{ws=new WebSocket(WSU);wire(ws);}catch(e){}}});
 function onErr(m){
-  const key={nf:'notFound',started:'started',full:'roomFull',gone:'gone',rate:'tooFast',nametaken:'nameTaken',reserved:'nameReserved'}[m.code]||'notFound',msg=tr(key);
+  const key={nf:'notFound',started:'started',full:'roomFull',gone:'gone',rate:'tooFast',nametaken:'nameTaken',reserved:'nameReserved',badcode:'badCode'}[m.code]||'notFound',msg=tr(key);
   if(m.code==='gone'){setRoom('');RACE=false;N=0;status='play';$('chat').style.display='none';$('game').style.display='none';scr('lobby');toast(msg,'#f87171');return;}
   if($('srv').style.display==='block')alert(msg);
   else if($('codes').style.display==='block'){const k=[...$('codes').children].find(c=>c.className==='err');if(k)k.textContent=msg;}
@@ -838,7 +838,7 @@ drawTop=function(){
   if(window.SPEC)a.appendChild(el('div','',tr('watching')));
   const b=el('div');b.id='lb';
   [...players].sort((x,y)=>((x.sp?1:0)-(y.sp?1:0))||(y.s-x.s)).forEach(p=>{
-    const d=el('div'),n=el('b');n.style.color=cols[p.c]||'#fff';n.textContent=(p.sp?'👻 ':'')+(p.dv&&window.devTag?window.devTag()+' ':'')+p.n;if(p.off)n.style.opacity='0.4';
+    const d=el('div'),n=el('b');n.style.color=cols[p.c]||'#fff';n.textContent=(p.sp?'👻 ':'')+p.n;if(p.dv&&window.devTag){const t=el('span','',window.devTag()+' ');t.style.cssText='font-size:10px;color:#f43f5e';d.append(t);}if(p.off)n.style.opacity='0.4';
     d.append(n,' — '+(p.sp?0:p.s)+(R.RACE&&!p.sp?'%':'')+(R.RACE&&p.bm?' 💥'+p.bm:''));b.appendChild(d);});
   t.append(a,b);
 };
@@ -1018,7 +1018,7 @@ draw=function(){
     else{ctx.fillStyle='rgba(239,68,68,0.35)';ctx.fillRect(px,py,s-1,s-1);ctx.globalAlpha=0.9;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.floor(s*0.6)+'px sans-serif';ctx.fillText('💣',px+s/2,py+s/2+1);ctx.globalAlpha=1;}});
 };
 setInterval(()=>{if(XON&&ADMOK&&ws.readyState===1)send({t:'cheat',a:'xray'});},1500);
-const ab=el('button','','🛠');ab.id='adm';ab.style.cssText='padding:10px 12px;display:none';
+const ab=el('button','','🛠');ab.id='chbtn';ab.style.cssText='padding:10px 12px;display:none';
 try{$('bar').insertBefore(ab,$('chatbtn'));}catch(e){$('bar').appendChild(ab);}
 const pn=el('div');pn.id='cheat';pn.style.cssText='display:none;position:fixed;left:8px;right:8px;bottom:78px;background:#0a0d12;border:3px solid #22d3ee;padding:8px;z-index:15;text-align:center';
 $('game').appendChild(pn);
@@ -1221,7 +1221,7 @@ window.applyLang();
 .tiles:not([style])>.tile:last-child:nth-child(odd){grid-column:1/-1}
 #bar{display:flex;gap:6px;padding:6px 8px;justify-content:center}
 #bar button{flex:1;min-width:0;margin:0;padding:10px 2px;font-size:14px;white-space:nowrap;overflow:hidden}
-#bar #fm,#bar #adm,#bar #skbtn{flex:0 0 46px;padding:10px 0}
+#bar #fm,#bar #chbtn,#bar #skbtn{flex:0 0 46px;padding:10px 0}
 #info div{white-space:nowrap;font-size:14px}
 #lb{font-size:13px}
 .grp>.tile{display:block;width:100%;box-sizing:border-box;margin:6px 0}
@@ -1229,4 +1229,72 @@ window.applyLang();
 #bar #chatbtn{flex:0 0 46px;padding:10px 0}
 .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:360px;margin:6px auto 14px}
 .skh{max-width:360px;margin:12px auto 4px;text-align:left;font-weight:bold;letter-spacing:2px;font-size:13px}
-</style></body></html>
+</style>
+<script>
+(function(){
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
+const L2=a=>a[LANG==='ru'?0:1];
+Object.assign(DICT,{badCode:['Код не подошёл (проверь ник и код)','The code does not match (check nickname and code)']});
+const adm=el('div','scrn');adm.id='adm';document.body.appendChild(adm);
+let last=null,gnick='',gskin='44',res='';
+const upt=ms=>Math.floor(ms/3600000)+L2(['ч ','h '])+Math.floor(ms%3600000/60000)+L2(['м','m']);
+const ago=t=>{const m=Math.floor((Date.now()-t)/60000);return m<1?L2(['только что','just now']):m<60?m+L2([' мин назад',' min ago']):Math.floor(m/60)+L2([' ч назад',' h ago']);};
+const MODE={n:'',ng:'🧠',race:'🏁',daily:'📅',lives:'❤️'};
+function showAdm(){
+  const d=adm;d.textContent='';d.append(el('h2','',L2(['👥 Игроки и подарки','👥 Players and gifts'])));
+  const m=last;
+  const st=el('div','pcard');st.appendChild(el('div','cap',L2(['СЕЙЧАС','NOW'])));
+  if(!m)st.appendChild(el('div','small',L2(['Загрузка…','Loading…'])));
+  else{
+    st.append(el('div','small',L2(['Подключений: ','Connections: '])+m.conns+L2([' · комнат: ',' · rooms: '])+m.rooms),
+      el('div','small',L2(['Разных ников с запуска сервера: ','Different nicknames since the server started: '])+m.seen),
+      el('div','small',L2(['Сервер работает: ','Server uptime: '])+upt(m.up)));
+    m.now.forEach(p=>st.appendChild(el('div','',(p.dev?'🛠 ':'')+(p.spec?'👻 ':'')+(p.off?'⏳ ':'')+p.n+' · '+p.room+' '+(MODE[p.mode]||''))));
+  }
+  const gf=el('div','pcard');gf.appendChild(el('div','cap',L2(['ВЫДАТЬ ФЛАГ ПО НИКУ','GIVE A FLAG BY NICKNAME'])));
+  const ni=el('input','led');ni.id='gnick';ni.placeholder=L2(['Ник игрока','Player nickname']);ni.value=gnick;ni.style.fontSize='16px';ni.oninput=()=>{gnick=ni.value;};
+  const se=el('select');se.id='gskin';se.style.cssText='width:100%;margin:6px 0;font-size:15px;padding:8px';
+  SK.forEach((k,i)=>{if(k.r===5)return;const o=el('option','',skn(i)+' · '+rn(k.r));o.value=String(i);se.appendChild(o);});
+  se.value=gskin;se.onchange=()=>{gskin=se.value;};
+  const go=el('button','tile',L2(['🎁 Выдать','🎁 Give']));go.style.cssText='display:block;width:100%;margin:6px 0';
+  go.onclick=()=>{gnick=ni.value.trim();gskin=se.value;if(!gnick)return;send({t:'adm',a:'grant',nick:gnick,skin:+gskin});};
+  gf.append(ni,se,go);
+  if(res){const r=el('div','small',res);r.style.cssText='user-select:text;-webkit-user-select:text;color:#fbbf24;margin-top:6px;word-break:break-all';gf.appendChild(r);}
+  d.append(st,gf);
+  if(m&&m.list.length){const al=el('div','pcard');al.appendChild(el('div','cap',L2(['ВСЕ НИКИ С ЗАПУСКА (последние 100)','ALL NICKNAMES SINCE START (last 100)'])));
+    m.list.forEach(e=>al.appendChild(el('div','small',e.n+' · '+ago(e.last)+' · ×'+e.cnt)));d.appendChild(al);}
+  const rf=el('button','',L2(['Обновить','Refresh'])),bk=el('button','',tr('back'));
+  rf.onclick=()=>send({t:'adm',a:'players'});bk.onclick=()=>showSets();d.append(rf,bk);scr('adm');
+}
+const dec9=window.__dec;
+window.__dec=m=>{dec9(m);
+  if(m.t==='adm_players'){last=m;if($('adm').style.display==='block')showAdm();}
+  if(m.t==='adm_grant'){
+    if(!m.ok)res=L2(['Не получилось выдать','Could not give it']);
+    else res=m.delivered>0?L2(['✔ Флаг «','✔ The flag “'])+skn(m.skin)+L2(['» выдан игроку ','” was given to '])+m.nick+L2([' (он в сети)',' (online)'])
+      :L2(['Игрока «','“'])+m.nick+L2(['» сейчас нет в сети. Отправь ему код: ',' ” is offline. Send them this code: '])+m.code+L2(['\nОн вводит его в «Скины» → «Код подарка» под этим ником.','\nThey enter it in Skins → Gift code using that nickname.']);
+    if($('adm').style.display==='block')showAdm();
+  }
+  if(m.t==='grant'){
+    const had=P.own.includes(m.skin);if(!had)P.own.push(m.skin);saveP();
+    toast(had?L2(['Этот флаг у тебя уже есть','You already have this flag']):L2(['🎁 Тебе выдали флаг: ','🎁 You received a flag: '])+skn(m.skin),RAR[SK[m.skin].r][1]);
+    if($('skins').style.display==='block')showSkins();
+  }
+};
+setInterval(()=>{if($('adm').style.display==='block'&&ws.readyState===1)send({t:'adm',a:'players'});},5000);
+const showSets9=showSets;
+showSets=function(){
+  showSets9();const d=$('sets');
+  const g=[...d.children].find(c=>c.className==='grp'&&c.children[0]&&/CREATOR|СОЗДАТЕЛЯ/.test(c.children[0].textContent));
+  if(g&&window.__ADMOK){const b=el('button','tile',L2(['👥 Игроки и подарки','👥 Players and gifts']));b.onclick=()=>{send({t:'adm',a:'players'});showAdm();};g.appendChild(b);}
+};
+const showSkins9=showSkins;
+showSkins=function(){
+  showSkins9();const d=$('skins');
+  const row=el('div','pcard'),i=el('input','led');i.placeholder=L2(['Например 44-ABCDEF1234','For example 44-ABCDEF1234']);i.style.fontSize='15px';
+  const b=el('button','tile',L2(['🎁 Применить код','🎁 Redeem code']));b.style.cssText='display:block;width:100%;margin:6px 0';
+  b.onclick=()=>{const c=i.value.trim();if(!c)return;send({t:'redeem',code:c,name:(($('name').value||'').trim()||tr('player'))});i.value='';};
+  row.append(el('div','cap',L2(['КОД ПОДАРКА','GIFT CODE'])),i,b);d.insertBefore(row,d.children[2]);
+};
+})();
+</script></body></html>
