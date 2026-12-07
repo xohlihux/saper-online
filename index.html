@@ -1297,4 +1297,80 @@ showSkins=function(){
   row.append(el('div','cap',L2(['КОД ПОДАРКА','GIFT CODE'])),i,b);d.insertBefore(row,d.children[2]);
 };
 })();
+(function(){
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
+const L2=a=>a[LANG==='ru'?0:1];
+try{let d=localStorage.getItem('did');if(!d){d=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('did',d);}window.__DID=d;}catch(e){window.__DID='';}
+try{const s0=WebSocket.prototype.send;WebSocket.prototype.send=function(d){try{if(typeof d==='string'&&(d.includes('"t":"create"')||d.includes('"t":"join"'))){const o=JSON.parse(d);if(o&&o.did===undefined){o.did=window.__DID||'';d=JSON.stringify(o);}}}catch(e){}return s0.call(this,d);};}catch(e){}
+let pd=null,ad=null,gnick='',gskin='44',rnick='',res='',rres='',lastCode='';
+const vis=()=>$('adm').style.display==='block';
+const upt=ms=>Math.floor(ms/3600000)+L2(['ч ','h '])+Math.floor(ms%3600000/60000)+L2(['м','m']);
+const ago=t=>{const m=Math.floor((Date.now()-t)/60000);return m<1?L2(['только что','just now']):m<60?m+L2([' мин назад',' min ago']):m<1440?Math.floor(m/60)+L2([' ч назад',' h ago']):Math.floor(m/1440)+L2([' дн назад',' d ago']);};
+const MODE={n:'',ng:'🧠',race:'🏁',daily:'📅',lives:'❤️'};
+const refresh=()=>{send({t:'adm',a:'players'});send({t:'adm',a:'all'});};
+function card(cap){const c=el('div','pcard');c.appendChild(el('div','cap',cap));return c;}
+function showAdmx(){
+  const d=$('adm');d.textContent='';d.append(el('h2','',L2(['👥 Игроки и подарки','👥 Players and gifts'])));
+  const sc=card(L2(['ХРАНИЛИЩЕ','STORAGE']));
+  sc.appendChild(el('div','small',!ad?L2(['Загрузка…','Loading…']):ad.store?L2(['✔ Подключено: ники и подарки сохраняются','✔ Connected: nicknames and gifts are saved']):L2(['⚠ Не подключено: всё пропадёт при перезапуске сервера','⚠ Not connected: everything is lost when the server restarts'])));
+  d.appendChild(sc);
+  const nw=card(L2(['СЕЙЧАС','NOW']));
+  if(pd){nw.append(el('div','small',L2(['Подключений: ','Connections: '])+pd.conns+L2([' · комнат: ',' · rooms: '])+pd.rooms+L2([' · сервер работает: ',' · uptime: '])+upt(pd.up)));
+    pd.now.forEach(p=>nw.appendChild(el('div','',(p.dev?'🛠 ':'')+(p.spec?'👻 ':'')+(p.off?'⏳ ':'')+p.n+' · '+p.room+' '+(MODE[p.mode]||''))));}
+  d.appendChild(nw);
+  if(ad){const tt=card(L2(['ВСЕГО','TOTAL']));
+    tt.appendChild(el('div','small',L2(['Ников за всё время: ','Nicknames of all time: '])+ad.total));
+    if(ad.store)tt.appendChild(el('div','small',L2(['🔒 привязано к устройству: ','🔒 bound to a device: '])+ad.locked+L2([' · 🎁 ждёт подарков: ',' · 🎁 gifts waiting: '])+ad.pending));
+    d.appendChild(tt);}
+  const gf=card(L2(['ВЫДАТЬ ФЛАГ ПО НИКУ','GIVE A FLAG BY NICKNAME']));
+  const ni=el('input','led');ni.id='gnick';ni.placeholder=L2(['Ник игрока','Player nickname']);ni.value=gnick;ni.style.fontSize='16px';ni.oninput=()=>{gnick=ni.value;};
+  const se=el('select');se.id='gskin';se.style.cssText='width:100%;margin:6px 0;font-size:15px;padding:8px';
+  SK.forEach((k,i)=>{if(k.r===5)return;const o=el('option','',skn(i)+' · '+rn(k.r));o.value=String(i);se.appendChild(o);});
+  se.value=gskin;se.onchange=()=>{gskin=se.value;};
+  const go=el('button','tile',L2(['🎁 Выдать','🎁 Give']));go.style.cssText='display:block;width:100%;margin:6px 0';
+  go.onclick=()=>{gnick=ni.value.trim();gskin=se.value;if(!gnick)return;res='';send({t:'adm',a:'grant',nick:gnick,skin:+gskin});};
+  gf.append(ni,se,go);
+  if(res){const r=el('div','small',res);r.style.cssText='user-select:text;-webkit-user-select:text;color:#fbbf24;margin-top:6px;word-break:break-all';gf.appendChild(r);}
+  d.appendChild(gf);
+  if(ad&&ad.store){
+    const rf=card(L2(['ОСВОБОДИТЬ НИК','RELEASE A NICKNAME']));
+    rf.appendChild(el('div','small',L2(['Если игрок сменил телефон или стёр данные: после этого ник сможет занять его новое устройство.','If a player changed phones or cleared data: afterwards the nickname can be taken by their new device.'])));
+    const ri=el('input','led');ri.id='rnick';ri.placeholder=L2(['Ник игрока','Player nickname']);ri.value=rnick;ri.style.fontSize='16px';ri.oninput=()=>{rnick=ri.value;};
+    const rb=el('button','tile',L2(['🔓 Освободить','🔓 Release']));rb.style.cssText='display:block;width:100%;margin:6px 0';
+    rb.onclick=()=>{rnick=ri.value.trim();if(!rnick)return;rres='';send({t:'adm',a:'release',nick:rnick});};
+    rf.append(ri,rb);
+    if(rres){const r=el('div','small',rres);r.style.color='#fbbf24';rf.appendChild(r);}
+    d.appendChild(rf);}
+  if(ad&&ad.list.length){const al=card(L2(['ВСЕ НИКИ (последние 150)','ALL NICKNAMES (last 150)']));
+    ad.list.forEach(e=>al.appendChild(el('div','small',(e.lock?'🔒 ':'')+e.n+' · '+ago(e.last)+' · ×'+e.cnt+(e.pend?' · 🎁'+e.pend:''))));d.appendChild(al);}
+  const rb2=el('button','',L2(['Обновить','Refresh'])),bk=el('button','',tr('back'));
+  rb2.onclick=refresh;bk.onclick=()=>showSets();d.append(rb2,bk);scr('adm');
+}
+const dec10=window.__dec;
+window.__dec=m=>{
+  if(m.t==='adm_players'){pd=m;if(vis())showAdmx();return;}
+  if(m.t==='adm_all'){ad=m;if(vis())showAdmx();return;}
+  if(m.t==='adm_grant'){
+    lastCode=m.code||'';
+    if(!m.ok)res=L2(['Не получилось выдать','Could not give it']);
+    else res=m.delivered>0?L2(['✔ Флаг «','✔ The flag “'])+skn(m.skin)+L2(['» выдан игроку ','” was given to '])+m.nick+L2([' (он в сети)',' (online)'])
+      :L2(['Игрока «','“'])+m.nick+L2(['» сейчас нет в сети. Код: ',' ” is offline. Code: '])+m.code;
+    if(vis())showAdmx();return;}
+  if(m.t==='adm_queued'){
+    res=L2(['✔ Игрока «','✔ “'])+m.nick+L2(['» нет в сети. Флаг «','” is offline. The flag “'])+skn(m.skin)+L2(['» ждёт и придёт сам при следующем входе. Запасной код: ','” is waiting and will arrive on their next login. Backup code: '])+lastCode;
+    if(vis())showAdmx();return;}
+  if(m.t==='adm_release'){
+    rres=m.ok?L2(['✔ Ник освобождён: ','✔ Nickname released: '])+m.nick:L2(['Такого ника нет в базе','Nickname not found']);
+    if(vis())showAdmx();return;}
+  dec10(m);
+};
+setInterval(()=>{if(vis()&&ws.readyState===1)send({t:'adm',a:'all'});},15000);
+const showSets10=showSets;
+showSets=function(){
+  showSets10();const d=$('sets');
+  const g=[...d.children].find(c=>c.className==='grp'&&c.children[0]&&/CREATOR|СОЗДАТЕЛЯ/.test(c.children[0].textContent));
+  const b=g&&[...g.children].find(c=>/Игроки и подарки|Players and gifts/.test(c.textContent||''));
+  if(b)b.onclick=()=>{refresh();showAdmx();};
+};
+})();
 </script></body></html>
