@@ -1373,4 +1373,90 @@ showSets=function(){
   if(b)b.onclick=()=>{refresh();showAdmx();};
 };
 })();
+(function(){
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
+const L2=a=>a[LANG==='ru'?0:1];
+const CHN=[['Лужайка','Meadow'],['Роща','Grove'],['Овраг','Ravine'],['Горы','Mountains'],['Пустошь','Wasteland'],['Бездна','Abyss']];
+const LV=[];
+[[8,9,10,11,12],[12,13,14,16,18],[18,20,22,24,26],[26,28,30,32,34],[34,38,42,46,50],[50,54,58,62,66]].forEach((row,c)=>row.forEach((n,k)=>LV.push({n,m:Math.round(n*n*[0.12,0.13,0.14,0.15,0.16,0.17][c]),c,k})));
+const base=SK.length;
+[['Тропа','Trail','🥾','#b45309'],['Привал','Camp','⛺','#22c55e'],['Карта','Map','🗺️','#eab308'],['Компас','Compass','🧭','#38bdf8'],['Фонарь','Lantern','🏮','#f97316'],['Чемпион','Champion','🏆','#fde047']].forEach(([ru,en,e,g])=>{SK.push({r:4,e,g});SKN.push([ru,en]);});
+const CSK=[0,1,2,3,4,5].map(i=>base+i);
+const CP=()=>(P.camp=P.camp||{d:{}});
+const done=i=>!!CP().d[i],avail=i=>i===0||done(i-1);
+const chDone=c=>[0,1,2,3,4].every(k=>done(c*5+k));
+const gray='font-size:13px;color:#9ca3af;margin:6px 0';
+const cs=el('div','scrn');cs.id='campscr';document.body.appendChild(cs);
+let ov=null;
+function rmOv(){if(ov){ov.remove();ov=null;}}
+const scr3=scr;
+scr=function(id){cs.style.display='none';if(id!=='none')rmOv();scr3(id);};
+function openCs(){scr3('none');cs.style.display='block';}
+function startLv(i){
+  const l=LV[i],v=($('name').value||'').trim();
+  try{if(v)localStorage.setItem('nm',v);}catch(e){}
+  send({t:'create',name:v||tr('player'),size:'c',cn:l.n,cm:l.m,mode:'ng',vis:false,skin:P.eq,title:'🗺 '+(l.c+1)+'-'+(l.k+1),camp:i});
+}
+function showCamp(){
+  const d=cs;d.textContent='';
+  d.append(el('h2','',L2(['🗺 Кампания','🗺 Campaign'])));
+  const p0=el('p','',L2(['Пройдено уровней: ','Levels cleared: '])+Object.keys(CP().d).length+' / 30');p0.style.cssText=gray;d.append(p0);
+  for(let c=0;c<6;c++){
+    const g=el('div','grp');g.append(el('div','cap',(c+1)+'. '+L2(CHN[c])+(chDone(c)?' ✔':'')));
+    const row=el('div');row.style.cssText='display:flex;gap:6px;justify-content:center;flex-wrap:wrap';
+    for(let k=0;k<5;k++){
+      const i=c*5+k,ok=avail(i),b=el('button',done(i)?'tile on':'tile',done(i)?'✔'+(k+1):ok?String(k+1):'🔒');
+      b.style.cssText='width:56px;height:52px;padding:0;margin:0;font-size:18px'+(ok?'':';opacity:.4');
+      if(ok)b.onclick=()=>showLvl(i);
+      row.appendChild(b);}
+    g.appendChild(row);
+    const rw=el('div','','🎁 '+(P.own.includes(CSK[c])?skn(CSK[c]):'???'));rw.style.cssText=gray;g.appendChild(rw);
+    d.appendChild(g);}
+  const bk=el('button','',tr('back'));bk.onclick=()=>scr('lobby');d.appendChild(bk);
+  openCs();
+}
+function showLvl(i){
+  const l=LV[i],d=cs;d.textContent='';
+  d.append(el('h2','',L2(['Уровень ','Level '])+(l.c+1)+'-'+(l.k+1)));
+  const card=el('div','pcard');
+  card.append(el('div','',L2(['Глава: ','Chapter: '])+L2(CHN[l.c])),el('div','',L2(['Поле: ','Field: '])+l.n+'×'+l.n),el('div','',L2(['Мин: ','Mines: '])+l.m),
+    el('div','',L2(['Решается логикой, без угадывания','Solvable by logic, no guessing'])));
+  d.appendChild(card);
+  const pl=el('button','big pri',L2(['▶ ИГРАТЬ','▶ PLAY']));pl.onclick=()=>startLv(i);d.appendChild(pl);
+  const h=el('p','',L2(['Вместе с друзьями: начни уровень и скажи им код комнаты (вверху), они входят через «Войти по коду».','With friends: start the level and tell them the room code (at the top); they join with “Join by code”.']));h.style.cssText=gray;d.appendChild(h);
+  const bk=el('button','',tr('back'));bk.onclick=showCamp;d.appendChild(bk);
+  openCs();
+}
+const bs='font-size:14px;padding:10px 12px;margin:0';
+function ctoast(t,c){const d=el('div','',t);d.style.cssText='position:fixed;left:10px;right:10px;top:190px;z-index:9;background:#252b3a;border:3px solid '+c+';border-radius:12px;padding:14px;text-align:center;font-size:18px';document.body.appendChild(d);setTimeout(()=>d.remove(),4500);}
+function showOv(i){
+  rmOv();ov=el('div');ov.style.cssText='position:fixed;left:10px;right:10px;bottom:76px;z-index:8;display:flex;gap:8px;justify-content:center;flex-wrap:wrap';
+  if(i+1<LV.length){const b=el('button','',L2(['▶ Следующий уровень','▶ Next level']));b.style.cssText=bs;b.onclick=()=>{rmOv();$('menu').onclick();startLv(i+1);};ov.appendChild(b);}
+  const m=el('button','',L2(['🗺 К кампании','🗺 Campaign']));m.style.cssText=bs;m.onclick=()=>{rmOv();$('menu').onclick();showCamp();};ov.appendChild(m);
+  document.body.appendChild(ov);
+}
+function campWin(i){
+  const was=done(i),c=LV[i].c;CP().d[i]=1;
+  let msg=L2(['✔ Уровень ','✔ Level '])+(c+1)+'-'+(LV[i].k+1)+L2([' пройден!',' cleared!']),col='#22c55e';
+  if(!was&&chDone(c)&&!P.own.includes(CSK[c])){P.own.push(CSK[c]);msg+=' '+L2(['🎁 Глава пройдена! Новый скин: ','🎁 Chapter cleared! New skin: '])+skn(CSK[c]);col='#f59e0b';}
+  saveP();ctoast(msg,col);setTimeout(()=>showOv(i),0);
+}
+const dec12=window.__dec,prevSt={};
+window.__dec=m=>{
+  dec12(m);
+  if(m.t==='full'&&m.camp!=null){
+    const prev=prevSt[m.code];prevSt[m.code]=m.status;
+    if(m.status==='play')rmOv();
+    if(m.status==='won'&&prev==='play')campWin(m.camp);
+  }
+};
+const onWinC=onWin;onWin=function(m){if(m&&m.camp!=null)return;onWinC(m);};
+const ab3=window.afterBuild;
+window.afterBuild=function(){
+  if(ab3)ab3();
+  const L=$('lobby');if(!L||$('bcamp'))return;
+  const b=el('button','big sec',L2(['🗺 КАМПАНИЯ','🗺 CAMPAIGN']));b.id='bcamp';b.onclick=showCamp;L.insertBefore(b,$('err'));
+};
+if(window.applyLang)window.applyLang();
+})();
 </script></body></html>
