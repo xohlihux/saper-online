@@ -1935,4 +1935,94 @@ window.__dec=m=>{
   try{if(m&&m.t==='full'){const p=pst6[m.code];pst6[m.code]=m.status;if(p==='play'&&m.status==='lost'&&Array.isArray(m.cells))chainBoom(m);}}catch(e){console.error('boom6',e);}
 };
 })();
+(function(){
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
+const L2=a=>a[LANG==='ru'?0:1];
+class EE{
+  constructor(){this._h={};}
+  on(e,f){(this._h[e]=this._h[e]||[]).push(f);return this;}
+  prependListener(e,f){(this._h[e]=this._h[e]||[]).unshift(f);return this;}
+  off(e,f){this._h[e]=(this._h[e]||[]).filter(x=>x!==f);return this;}
+  removeListener(e,f){return this.off(e,f);}
+  removeAllListeners(e){if(e)delete this._h[e];else this._h={};return this;}
+  emit(e,...a){(this._h[e]||[]).slice().forEach(f=>{try{f(...a);}catch(x){console.error(x);}});return true;}
+}
+let wss=null,CLIENTS=new Set();
+class WSS extends EE{constructor(){super();this.clients=CLIENTS;wss=this;}}
+class SSock extends EE{
+  constructor(cs){super();this.readyState=1;this.cs=cs;}
+  send(d){const cs=this.cs;setTimeout(()=>{if(cs.readyState===1&&cs.onmessage)cs.onmessage({data:d});},0);}
+  ping(){setTimeout(()=>this.emit('pong'),0);}
+  terminate(){this.close();}
+  close(){if(this.readyState===3)return;this.readyState=3;CLIENTS.delete(this);const cs=this.cs;setTimeout(()=>{this.emit('close');if(cs.readyState!==3){cs.readyState=3;cs.onclose&&cs.onclose({});}},0);}
+}
+class OfflineWS{
+  constructor(){
+    this.readyState=0;this.onopen=this.onmessage=this.onclose=this.onerror=null;this.ss=new SSock(this);
+    setTimeout(()=>{if(this.readyState!==0)return;this.readyState=1;CLIENTS.add(this.ss);wss.emit('connection',this.ss,{headers:{},socket:{remoteAddress:'local'}});this.onopen&&this.onopen({});},60);
+  }
+  send(d){if(this.readyState!==1)return;setTimeout(()=>{if(this.ss.readyState===1)this.ss.emit('message',d);},0);}
+  close(){if(this.readyState>=2)return;this.readyState=3;this.ss.close();setTimeout(()=>{this.onclose&&this.onclose({});},0);}
+  addEventListener(){}removeEventListener(){}
+}
+OfflineWS.CONNECTING=0;OfflineWS.OPEN=1;OfflineWS.CLOSING=2;OfflineWS.CLOSED=3;
+const shim={
+  http:{createServer:()=>({listen(){},on(){},removeAllListeners(){},prependListener(){}})},
+  fs:{readFile(){},readFileSync(){return '';},stat(){},createReadStream(){}},
+  path:{join:(...a)=>a.join('/'),extname:f=>(/\.[^./]+$/.exec(f)||[''])[0]},
+  ws:{WebSocketServer:WSS},
+  crypto:{createHash:()=>({update(){return this;},digest(){return '';}}),createHmac:()=>({update(){return this;},digest(){return '';}}),randomBytes:n=>new Uint8Array(n),timingSafeEqual:()=>false}
+};
+let ready=null;
+function loadCore(){
+  if(ready)return ready;
+  ready=new Promise((res,rej)=>{
+    const boot=()=>{try{window.__SAPER_CORE(m=>{if(!(m in shim))throw new Error('нет модуля '+m);return shim[m];},{env:{},on(){},exit(){}},'/',{from:()=>({})},'/server.js');res();}catch(e){rej(e);}};
+    if(window.__SAPER_CORE)return boot();
+    const s=document.createElement('script');s.src='/offline-core.js';s.onload=boot;s.onerror=()=>rej(new Error('offline-core.js'));document.head.appendChild(s);
+  });
+  ready.catch(()=>{ready=null;});
+  return ready;
+}
+const hideBar=()=>{[...document.body.children].forEach(e=>{if(e.style&&e.style.zIndex==='20'&&e.style.top==='0px'&&/185, 28, 28|b91c1c/i.test(e.style.background))e.style.display='none';});};
+let starting=false;
+async function goOffline(manual){
+  if(window.__OFFLINE||starting)return;starting=true;
+  try{
+    await loadCore();
+    window.__OFFLINE=true;if(manual){try{sessionStorage.setItem('sapOff','1');}catch(e){}}
+    window.WebSocket=OfflineWS;
+    try{ws.close();}catch(e){}
+    document.dispatchEvent(new Event('visibilitychange'));
+    [500,1500,3500].forEach(t=>setTimeout(hideBar,t));
+    toast(L2(['📴 Оффлайн: играешь без интернета','📴 Offline: playing without internet']),'#22d3ee');
+    if(window.applyLang)window.applyLang();
+  }catch(e){
+    toast(L2(['Оффлайн-режим недоступен: не загрузился файл игры. Подключись к интернету один раз.','Offline mode unavailable: the game file was not loaded. Connect to the internet once.']),'#f87171');
+  }
+  starting=false;
+}
+function goOnline(){try{sessionStorage.removeItem('sapOff');}catch(e){}location.reload();}
+const ab7=window.afterBuild;
+window.afterBuild=function(){
+  if(ab7)ab7();
+  const L=$('lobby');if(!L||$('boff'))return;
+  const off=!!window.__OFFLINE;
+  const b=el('button','big sec',off?L2(['🌐 ВЕРНУТЬСЯ В ОНЛАЙН','🌐 BACK ONLINE']):L2(['📴 ИГРАТЬ ОФФЛАЙН','📴 PLAY OFFLINE']));
+  b.id='boff';b.onclick=off?goOnline:()=>goOffline(true);L.insertBefore(b,$('err'));
+};
+const pill=el('button','',L2(['📴 Нет связи — играть оффлайн','📴 No connection — play offline']));
+pill.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:30;padding:10px 14px;font-size:14px;display:none';
+pill.onclick=()=>goOffline(true);document.body.appendChild(pill);
+let down=0;
+setInterval(()=>{
+  if(window.__OFFLINE){pill.style.display='none';return;}
+  if(ws.readyState===1){down=0;pill.style.display='none';}
+  else{down++;if(down>=4)pill.style.display='block';}
+},1000);
+try{if(sessionStorage.getItem('sapOff')==='1')setTimeout(()=>goOffline(false),50);}catch(e){}
+setTimeout(()=>{if(!window.__OFFLINE&&ws.readyState!==1&&navigator.onLine===false)goOffline(false);},1500);
+window.__goOffline=goOffline;
+if(window.applyLang)window.applyLang();
+})();
 </script></body></html>

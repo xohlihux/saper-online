@@ -211,11 +211,12 @@ wss.on('connection',(ws,req)=>{
 setInterval(()=>{if(!wss.clients)return;wss.clients.forEach(w=>{if(w.alive===false){if(w.terminate)w.terminate();return;}w.alive=false;try{w.ping();}catch(e){}});},30000);
 server.listen(process.env.PORT||3000,()=>console.log('Сервер запущен: http://localhost:3000'));
 const TYPES={'.html':'text/html; charset=utf-8','.json':'application/json','.js':'text/javascript','.png':'image/png'};
-const PUB=['/index.html','/manifest.json','/sw.js','/icon-192.png','/icon-512.png','/.well-known/assetlinks.json','/music.mp3'];
+const PUB=['/offline-core.js','/index.html','/manifest.json','/sw.js','/icon-192.png','/icon-512.png','/.well-known/assetlinks.json','/music.mp3'];
 server.removeAllListeners('request');
 server.on('request',(req,res)=>{
   let f=req.url.split('?')[0];if(f==='/')f='/index.html';
   if(!PUB.includes(f)){res.writeHead(404);return res.end('not found');}
+  if(f==='/offline-core.js')return sendCore(res);
   if(f==='/music.mp3')return sendAudio(req,res);
   fs.readFile(path.join(__dirname,f),(e,d)=>{
     if(e){res.writeHead(404);return res.end('not found');}
@@ -482,3 +483,16 @@ wss.on('connection',ws=>{
   });
 });
 setTimeout(()=>{CAMPLV.forEach((_,i)=>setTimeout(()=>{try{campLayout(i);}catch(e){}},i*500));},5000);
+
+
+// ===== ОФФЛАЙН: этот же код сервера, обёрнутый для запуска прямо в браузере =====
+let CORE_SRC=null;
+function sendCore(res){
+  try{
+    if(!CORE_SRC){
+      const src=fs.readFileSync(__filename,'utf8').replace('a.length>=8||','a.length>=800||');
+      CORE_SRC='window.__SAPER_CORE=function(require,process,__dirname,Buffer,__filename){\n'+src+'\n};\n';
+    }
+    res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-cache'});res.end(CORE_SRC);
+  }catch(e){res.writeHead(500);res.end('core error');}
+}
