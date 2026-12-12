@@ -2025,4 +2025,112 @@ setTimeout(()=>{if(!window.__OFFLINE&&ws.readyState!==1&&navigator.onLine===fals
 window.__goOffline=goOffline;
 if(window.applyLang)window.applyLang();
 })();
+(function(){
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
+const L2=a=>a[LANG==='ru'?0:1];
+const AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',KRE=/^[A-HJ-NP-Z2-9]{16}$/;
+const num=x=>typeof x==='number'&&isFinite(x)?x:0;
+const uniq=a=>Array.from(new Set(a));
+const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((r,x)=>{r[x]=v[x];return r;},{}):v);
+function mergeP(a,b){
+  a=a||{};b=b||{};const o=JSON.parse(JSON.stringify(a));
+  o.since=Math.min(a.since||Infinity,b.since||Infinity);if(!isFinite(o.since))o.since=Date.now();
+  o.last=Math.max(num(a.last),num(b.last));
+  o.wins={};uniq(Object.keys(a.wins||{}).concat(Object.keys(b.wins||{}))).forEach(k=>{o.wins[k]=Math.max(num((a.wins||{})[k]),num((b.wins||{})[k]));});
+  if(a.rw||b.rw)o.rw=Math.max(num(a.rw),num(b.rw));
+  o.best={};uniq(Object.keys(a.best||{}).concat(Object.keys(b.best||{}))).forEach(md=>{const x=(a.best||{})[md]||{},y=(b.best||{})[md]||{};o.best[md]={};
+    uniq(Object.keys(x).concat(Object.keys(y))).forEach(n=>{const vs=[x[n],y[n]].filter(v=>typeof v==='number');if(vs.length)o.best[md][n]=Math.min(...vs);});});
+  o.own=uniq((a.own||[0]).concat(b.own||[])).sort((x,y)=>x-y);
+  const ta=num(a.ts),tb=num(b.ts);
+  o.eq=(tb>ta&&typeof b.eq==='number')?b.eq:(typeof a.eq==='number'?a.eq:(b.eq||0));
+  o.ach=Object.assign({},b.ach,a.ach);o.th=Object.assign({},b.th,a.th);
+  if(a.camp||b.camp)o.camp={d:Object.assign({},(b.camp||{}).d,(a.camp||{}).d)};
+  const da=a.daily||{},db=b.daily||{};
+  if(a.daily||b.daily){
+    const nw=(db.last||'')>(da.last||'')?db:da,bd={};
+    uniq(Object.keys(da.best||{}).concat(Object.keys(db.best||{}))).forEach(d=>{const vs=[(da.best||{})[d],(db.best||{})[d]].filter(v=>typeof v==='number');if(vs.length)bd[d]=Math.min(...vs);});
+    const best={};Object.keys(bd).sort().slice(-40).forEach(d=>{best[d]=bd[d];});
+    o.daily={done:Math.max(num(da.done),num(db.done)),streak:num(nw.streak),last:nw.last||'',best};
+  }
+  if(a.days||b.days)o.days=uniq((a.days||[]).concat(b.days||[])).sort().slice(-60);
+  if(a.st||b.st){o.st={};uniq(Object.keys(a.st||{}).concat(Object.keys(b.st||{}))).forEach(k=>{o.st[k]=Math.max(num((a.st||{})[k]),num((b.st||{})[k]));});}
+  if(a.log||b.log){const seen=new Set(),all=(a.log||[]).concat(b.log||[]).filter(e=>{if(!e)return false;const id=e.t+'|'+(e.k||'')+'|'+(e.ms||'');if(seen.has(id))return false;seen.add(id);return true;});
+    all.sort((x,y)=>num(y.t)-num(x.t));o.log=all.slice(0,40);}
+  o.ts=Math.max(ta,tb);
+  return o;
+}
+window.__mergeP=mergeP;
+function getKey(){
+  let k=null;try{k=localStorage.getItem('sapck');}catch(e){}
+  if(!KRE.test(k||'')){k=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>AL[v%32]).join('');try{localStorage.setItem('sapck',k);}catch(e){}}
+  return k;
+}
+const fmtK=k=>k.replace(/(.{4})(?=.)/g,'$1-');
+try{const rm0=Storage.prototype.removeItem;Storage.prototype.removeItem=function(key){if(this===localStorage&&key==='sap'){try{rm0.call(this,'sapck');rm0.call(this,'sapckok');}catch(e){}}return rm0.apply(this,arguments);};}catch(e){}
+try{DICT.resetAsk=['Удалить статистику, скины и настройки на этом устройстве? Облачный профиль останется в облаке под прежним кодом (его можно загрузить обратно).','Delete stats, skins and settings on this device? The cloud profile stays in the cloud under the old code (you can load it back).'];}catch(e){}
+const online=()=>!window.__OFFLINE&&typeof ws!=='undefined'&&ws.readyState===1&&navigator.onLine!==false;
+async function api(body){const r=await fetch('/api/cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json();}
+let status='wait',lastOk=0,syncing=false,dirty=true,applying=false,lastTry=0;
+function applyLocal(m){applying=true;try{Object.keys(m).forEach(k=>{P[k]=m[k];});saveP();}finally{applying=false;}}
+const saveP8=saveP;
+saveP=function(){if(!applying){P.ts=Date.now();dirty=true;}saveP8();};
+function render(){const s=$('sets');if(s&&s.style.display==='block')showSets();}
+async function sync(){
+  if(syncing||!online()||SET.cloud==='off')return;syncing=true;
+  try{
+    const k=getKey(),r=await api({a:'load',k});
+    if(!r.ok){status=r.e==='nostore'?'nostore':'err';return;}
+    const remote=r.d&&r.d.d?r.d.d:null;let merged=P;
+    if(remote){
+      const had=P.own.length;merged=mergeP(P,remote);
+      if(canon(merged)!==canon(P)){applyLocal(merged);const gain=P.own.length-had;if(gain>0)toast(L2(['☁ Из облака добавлено скинов: ','☁ Skins added from the cloud: '])+gain,'#22c55e');}
+    }
+    if(!remote||canon(merged)!==canon(remote)){const s=await api({a:'save',k,d:merged});if(!s.ok){if(s.e==='wait')lastTry=Date.now()-17000;else status='err';return;}}
+    dirty=false;lastOk=Date.now();status='ok';
+    try{if(!localStorage.getItem('sapckok')){localStorage.setItem('sapckok','1');toast(L2(['☁ Прогресс теперь сохраняется в облаке. Код восстановления — в Настройках.','☁ Your progress is now saved in the cloud. Recovery code: Settings.']),'#22d3ee');}}catch(e){}
+  }catch(e){status='err';}
+  finally{syncing=false;render();}
+}
+window.__cloudSync=()=>{lastTry=0;dirty=true;return sync();};
+async function restore(raw){
+  const code=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!KRE.test(code)){toast(L2(['Неверный код: нужно 16 знаков (буквы и цифры)','Invalid code: 16 characters (letters and digits) are needed']),'#f87171');return;}
+  if(!online()){toast(L2(['Для загрузки профиля нужен интернет','An internet connection is needed to load a profile']),'#f87171');return;}
+  try{
+    const r=await api({a:'load',k:code});
+    if(!r.ok){toast(r.e==='nostore'?L2(['Облако не подключено на сервере','The cloud is not set up on the server']):L2(['Не удалось связаться с облаком','Could not reach the cloud']),'#f87171');return;}
+    if(!r.d||!r.d.d){toast(L2(['Профиль с таким кодом не найден','No profile found for this code']),'#f87171');return;}
+    const had=P.own.length;applyLocal(mergeP(P,r.d.d));
+    try{localStorage.setItem('sapck',code);}catch(e){}
+    status='wait';await window.__cloudSync();
+    toast(L2(['☁ Профиль загружен. Скинов: ','☁ Profile loaded. Skins: '])+P.own.length+(P.own.length>had?' (+'+(P.own.length-had)+')':''),'#22c55e');
+  }catch(e){toast(L2(['Не удалось загрузить профиль','Could not load the profile']),'#f87171');}
+  render();
+}
+setInterval(()=>{if(dirty&&online()&&SET.cloud!=='off'&&Date.now()-lastTry>20000){lastTry=Date.now();sync();}},3000);
+setInterval(()=>{dirty=true;},600000);
+async function copy(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok;}catch(x){return false;}}}
+const showSets8=showSets;
+showSets=function(){
+  showSets8();const d=$('sets'),ref=d.children[d.children.length-2];
+  const g=el('div','grp');g.appendChild(el('div','cap',L2(['☁ ОБЛАЧНЫЙ ПРОФИЛЬ','☁ CLOUD PROFILE'])));
+  const T={ok:L2(['✔ Сохранено в облаке ','✔ Saved to the cloud '])+(lastOk?new Date(lastOk).toLocaleTimeString().slice(0,5):''),wait:L2(['⏳ Ждёт подключения к интернету','⏳ Waiting for an internet connection']),
+    nostore:L2(['⚠ Облако не подключено на сервере','⚠ The cloud is not set up on the server']),err:L2(['⚠ Не удалось связаться, попробую позже','⚠ Could not connect, will retry'])};
+  const st=el('div','',SET.cloud==='off'?L2(['Облако выключено','Cloud is off']):T[status]||T.wait);st.style.cssText='font-size:13px;color:#9ca3af;margin:6px 0';g.appendChild(st);
+  const kc=el('div','',L2(['Твой код: ','Your code: '])+fmtK(getKey()));kc.style.cssText='font-size:16px;letter-spacing:1px;margin:8px 0;user-select:text;-webkit-user-select:text;word-break:break-all';g.appendChild(kc);
+  const hint=el('div','',L2(['Запиши код и никому не показывай: по нему можно вернуть прогресс на другом телефоне.','Write the code down and keep it private: it restores your progress on another phone.']));hint.style.cssText='font-size:12px;color:#9ca3af;margin-bottom:8px';g.appendChild(hint);
+  const r1=el('div','tiles');r1.style.gridTemplateColumns='1fr 1fr';
+  const cp=el('button','tile',L2(['📋 Скопировать','📋 Copy']));cp.onclick=async()=>{toast(await copy(getKey())?L2(['Код скопирован','Code copied']):L2(['Не удалось скопировать','Could not copy']),'#22d3ee');};
+  const sv=el('button','tile',L2(['☁ Сохранить сейчас','☁ Save now']));sv.onclick=()=>{window.__cloudSync();};
+  r1.append(cp,sv);g.appendChild(r1);
+  const cap2=el('div','',L2(['Автосохранение в облако','Auto-save to the cloud']));cap2.style.cssText='font-size:13px;color:#9ca3af;margin:10px 0 4px';g.appendChild(cap2);
+  const r2=el('div','tiles');r2.style.cssText+=';grid-template-columns:1fr 1fr';
+  const on=el('button','tile'+(SET.cloud!=='off'?' on':''),tr('on')),off=el('button','tile'+(SET.cloud==='off'?' on':''),tr('off'));
+  on.onclick=()=>{SET.cloud='on';saveSet();dirty=true;showSets();};off.onclick=()=>{SET.cloud='off';saveSet();showSets();};
+  r2.append(on,off);g.appendChild(r2);
+  const inp=el('input','led');inp.placeholder=L2(['Код с другого телефона','Code from another phone']);inp.style.cssText='font-size:16px;margin-top:10px';
+  const ld=el('button','tile',L2(['⬇ Загрузить профиль','⬇ Load profile']));ld.style.cssText='display:block;width:100%;margin-top:6px';ld.onclick=()=>restore(inp.value);
+  g.append(inp,ld);d.insertBefore(g,ref);
+};
+})();
 </script></body></html>
